@@ -1,32 +1,41 @@
 # NOVA RECON
 
-Auditable starter for authorized domain exposure assessments. Python 3.10+; standard library only.
+Python 3.10+; standard library only.
 
-## Capabilities
-- Strictly normalizes one explicitly supplied fully-qualified domain.
-- Resolves that exact hostname.
-- Optional single TLS handshake to that hostname on TCP/443.
-- Emits timestamped JSON to stdout or a file.
-- Offline unit tests mock DNS and require no network.
+## Active lab assessment (v2)
 
-## Quick start
-```bash
+The active engine makes real TCP connections to one explicitly supplied private or loopback IP. It does not expand targets, resolve hostnames, scan CIDRs, authenticate, upload files, execute commands, or change target state.
+
+~~~bash
+python nova_active.py --target 192.168.56.10 --out reports/lab-vm.json
+python nova_active.py --target 10.0.2.15 --ports 22,80,443,445,3389,5985,8080,8443
+python nova_active.py --target 192.168.56.10 --ports 8000-8100 --workers 24
+~~~
+
+### Implemented probes
+- Bounded TCP connect scan (maximum 32 workers and 256 ports per run).
+- SSH, FTP, SMTP greeting/banner collection.
+- HTTP(S) HEAD / response status and selected headers.
+- TLS version, cipher, and certificate SHA-256 fingerprint.
+- Redis unauthenticated PING; if PONG, restricted INFO server fields (version/mode/role only).
+- MySQL greeting fingerprint; PostgreSQL, SMB, RDP, and VNC exposure identification without login attempts.
+- Docker API port identification with a generic HTTP HEAD request only.
+- Timestamped JSON evidence containing exact target, ports, open-port count, and observations.
+
+## Existing domain inventory
+~~~bash
 python nova_recon.py --domain example.com
-python nova_recon.py --domain example.com --tls --out reports/example-com.json
+python nova_recon.py --domain example.com --tls --out reports/domain.json
+~~~
+
+## Tests
+~~~bash
 python -m unittest discover -s tests -v
-```
+~~~
 
-Only assess domains you own or are explicitly authorized to test. DNS resolution makes a network query; TLS mode makes one connection to port 443. This starter does not crawl, enumerate people, brute-force names, scan ports, exploit services, collect credentials, or bypass access controls.
-
-## Design contract
-- One explicit domain per invocation; no implicit target expansion.
-- No wildcard expansion, subdomain brute force, or CIDR probing.
-- No third-party API keys or telemetry.
-- UTC timestamp and operation scope included in each report.
-- Network failures are recorded, not silently discarded.
-
-## Roadmap
-1. Passive CT/DNS provider adapters with attribution and rate limits.
-2. Signed scope manifests and allowlists.
-3. Evidence provenance, deduplication, confidence scoring.
-4. SARIF/HTML reporting and CI tests.
+## Scope contract
+- Only systems you own or have written authorization to assess.
+- Active target must be one literal private/loopback IP. Public IPs, hostnames, and CIDRs are rejected.
+- TCP only; no UDP, brute force, credential testing, persistence, evasion, exploit payloads, or destructive actions.
+- No telemetry or third-party API calls.
+- Open ports are observations, not proof of a vulnerability.
