@@ -53,7 +53,7 @@ def http_probe(target, port, use_tls):
             cert = conn.getpeercert(binary_form=True)
             result.update({"tls_version": conn.version(), "cipher": conn.cipher()[0] if conn.cipher() else None,
                            "certificate_der_sha256": hashlib.sha256(cert).hexdigest() if cert else None})
-        request = "HEAD / HTTP/1.0\\r\\nHost: " + target + "\\r\\nUser-Agent: nova-recon/2.0\\r\\nConnection: close\\r\\n\\r\\n"
+        request = "HEAD / HTTP/1.0\r\nHost: " + target + "\r\nUser-Agent: nova-recon/2.0\r\nConnection: close\r\n\r\n"
         conn.sendall(request.encode("ascii"))
         data = conn.recv(4096).decode("iso-8859-1", "replace")
         first = data.splitlines()[0] if data else ""
@@ -62,7 +62,7 @@ def http_probe(target, port, use_tls):
         result["status"] = parts[1] if first.startswith("HTTP/") and len(parts) > 1 else None
         allowed = {"server", "allow", "www-authenticate", "x-powered-by"}
         result["headers"] = {}
-        for line in data.split("\\r\\n")[1:]:
+        for line in data.split("\r\n")[1:]:
             if ":" in line:
                 key, val = line.split(":", 1)
                 if key.lower() in allowed: result["headers"][key.lower()] = val.strip()[:256]
@@ -83,11 +83,11 @@ def probe_service(target, port):
         elif port in (443, 8443, 9443):
             row["service"] = "https"; row["http"] = http_probe(target, port, True)
         elif port == 6379:
-            row["service"] = "redis"; sock.sendall(b"*1\\r\\n$4\\r\\nPING\\r\\n")
+            row["service"] = "redis"; sock.sendall(b"*1\r\n$4\r\nPING\r\n")
             reply = recv_some(sock); row["redis_ping"] = reply[:120]
             row["unauthenticated_ping"] = reply.startswith("+PONG")
             if reply.startswith("+PONG"):
-                sock.sendall(b"*2\\r\\n$4\\r\\nINFO\\r\\n$6\\r\\nserver\\r\\n")
+                sock.sendall(b"*2\r\n$4\r\nINFO\r\n$6\r\nserver\r\n")
                 info = recv_some(sock, 2048)
                 for line in info.splitlines():
                     if line.startswith(("redis_version:", "redis_mode:", "role:")):
@@ -127,7 +127,7 @@ def main():
     try: target=normalize_target(a.target); ports=parse_ports(a.ports)
     except ValueError as exc: p.error(str(exc))
     report=scan(target,ports,a.workers); data=json.dumps(report,indent=2,sort_keys=True)
-    if a.out: a.out.parent.mkdir(parents=True,exist_ok=True); a.out.write_text(data+"\\n",encoding="utf-8")
+    if a.out: a.out.parent.mkdir(parents=True,exist_ok=True); a.out.write_text(data+"\n",encoding="utf-8")
     else: print(data)
     return 0
 if __name__=="__main__": raise SystemExit(main())
